@@ -1,17 +1,19 @@
 // Launcher configuration. Edit this file, then run webos-launcher/install.sh.
 // App ids: run `python3 sync-apps.py --list` (or look in app/apps.js after a sync).
 window.CONFIG = {
-  // Pinned favorite apps shown in the bottom dock (in order, max 8 so all fit without scrolling).
+  // Pinned favorite apps shown in the bottom dock on first launch (in order, max 8).
+  // TV-saved dock customizations are preserved across reinstalls unless resetFavorites is true.
   // All other non-hidden apps are accessible in the All Apps overlay (press Down or select "All Apps").
   maxFavorites: 8,
+  resetFavorites: false,  // set true for one install to reset TV-saved dock order back to dockApps
   dockApps: [
     'youtube.leanback.v4',
     'netflix',
     'com.viettel.media.tv360',
     'com.fpt.fptplay',
     'com.vtvgotv.app',
-    'com.apple.appletv',
-    'amazon',
+    'youtube.leanback.kids.v4',
+    'com.webos.app.browser',
     'tv.twitch.tv.starshot.lg'
   ],
 
@@ -44,8 +46,6 @@ window.CONFIG = {
     'wallpaper-1.jpeg',
     'wallpaper-2.jpeg',
     'wallpaper-3.jpeg',
-    'wallpaper-4.jpeg',
-    'wallpaper.jpg'
   ],
 
   // Clock, date language, and temperature unit.
@@ -53,6 +53,21 @@ window.CONFIG = {
   locale: 'en-US',        // e.g. 'en-US' or 'vi-VN'
   temperatureUnit: 'C',   // 'C' or 'F'
 
-  // Fallback favorite count if dockApps is empty.
-  columns: 8
+  // Seconds of inactivity before entering burn-in-safe Ambient Mode (0 disables).
+  ambientTimeoutSec: 180,
+
+  // On-TV display defaults (can also be toggled live from the top-right Skin pill).
+  alwaysShowLabels: false, // true to always show dock app names, false for focused tile only
+  wallpaperAuto: 'off',    // 'off' | 'launch' | 'daily'
+
+  // Shorten verbose TV-reported app titles on tiles and All Apps.
+  titleOverrides: {
+    'com.vtvgotv.app': 'VTVGo',
+    'com.webos.app.mediadiscovery': 'Media Player',
+    'com.webos.app.roomconnect': 'Room Share',
+    'com.webos.app.homeconnect': 'Home Dashboard',
+    'com.webos.app.sportsteamsettings': 'Sports Alert',
+    'com.webos.app.browser': 'Browser',
+    'com.playworks.app.spongebob': 'SpongeBob Bounce'
+  }
 };

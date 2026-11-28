@@ -13,6 +13,7 @@ Press Home twice within ESCAPE_SECONDS to stay on LG's home (for its menus).
 Needs: pip install websockets. Pair once first (sync-apps.py does it).
 """
 import asyncio
+import itertools
 import json
 import os
 import sys
@@ -23,6 +24,7 @@ import lgtv
 LAUNCHER = "com.gathin.tvhome"
 LG_HOME = "com.webos.app.home"
 ESCAPE_SECONDS = 3.0
+_req_ids = itertools.count(1)
 
 
 def log(*args):
@@ -33,6 +35,7 @@ async def watch(host):
     ws = await lgtv.session(host, ping_interval=10, ping_timeout=10)
     log("connected to", host)
     last_redirect = 0.0
+    prev_app = None
     try:
         await ws.send(json.dumps({"type": "subscribe", "id": "fg",
                                   "uri": "ssap://com.webos.applicationManager/getForegroundAppInfo",
@@ -42,6 +45,9 @@ async def watch(host):
             if msg.get("id") != "fg":
                 continue
             app = msg.get("payload", {}).get("appId")
+            if not app or app == prev_app:
+                continue
+            prev_app = app
             if app != LG_HOME:
                 continue
             now = time.monotonic()
@@ -50,7 +56,8 @@ async def watch(host):
                 last_redirect = 0.0
                 continue
             last_redirect = now
-            await ws.send(json.dumps({"type": "request", "id": "launch", "uri": "ssap://system.launcher/launch",
+            await ws.send(json.dumps({"type": "request", "id": f"launch_{next(_req_ids)}",
+                                      "uri": "ssap://system.launcher/launch",
                                       "payload": {"id": LAUNCHER}}))
             log("LG home -> launcher")
     finally:

@@ -9,31 +9,20 @@ webOS does not let a third-party app list installed apps, so the launcher reads 
 Needs: pip install websockets
 """
 import asyncio
+import concurrent.futures
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
 import sys
 import urllib.request
-import zlib
 
 import lgtv
 
 APP_DIR = os.path.join(lgtv.HERE, "app")
 MAX_ICON_SIZE = 384
-
-
-def placeholder_png(size=256):
-    """A minimal valid PNG (solid dark square) so an app keeps a tile even when
-    its icon cannot be fetched and no custom icon exists."""
-    def chunk(tag, data):
-        return (struct.pack(">I", len(data)) + tag + data
-                + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
-    raw = b"".join(b"\x00" + b"\x2c\x2c\x2e\xff" * size for _ in range(size))
-    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
-            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
 def png_dimensions(path):
@@ -48,24 +37,81 @@ def png_dimensions(path):
     return None
 
 
+def image_dimensions(path):
+    """Return (width, height) for PNG, or query sips/magick for JPEG/WebP/etc."""
+    dims = png_dimensions(path)
+    if dims:
+        return dims
+    if shutil.which("sips"):
+        try:
+            out = subprocess.check_output(
+                ["sips", "-g", "pixelWidth", "-g", "pixelHeight", path],
+                stderr=subprocess.DEVNULL, text=True
+            )
+            w = re.search(r"pixelWidth:\s*(\d+)", out)
+            h = re.search(r"pixelHeight:\s*(\d+)", out)
+            if w and h:
+                return (int(w.group(1)), int(h.group(1)))
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return None
+
+
 def copy_and_resize_icon(src, dest, max_size=MAX_ICON_SIZE):
     """Copy a custom icon to dest and resize in-place if larger than max_size."""
     shutil.copyfile(src, dest)
-    dims = png_dimensions(dest)
-    if not dims or (dims[0] <= max_size and dims[1] <= max_size):
+    dims = image_dimensions(dest)
+    if dims and dims[0] <= max_size and dims[1] <= max_size:
         return
     cmd = None
-    if shutil.which("sips"):
+    if dims and shutil.which("sips"):
         cmd = ["sips", "-Z", str(max_size), dest]
     elif shutil.which("magick"):
         cmd = ["magick", dest, "-resize", f"{max_size}x{max_size}>", dest]
     elif shutil.which("convert"):
         cmd = ["convert", dest, "-resize", f"{max_size}x{max_size}>", dest]
+    elif shutil.which("sips"):
+        cmd = ["sips", "-Z", str(max_size), dest]
     if cmd:
         try:
             subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except (OSError, subprocess.SubprocessError):
             pass
+
+
+def _sync_one_app(p, icon_dir, ctx):
+    name = "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in p["id"]) + ".png"
+    dest = os.path.join(icon_dir, name)
+    custom = os.path.join(lgtv.HERE, "icons-custom", name)
+    icon_rel = "icons/" + name
+    if os.path.exists(custom):
+        # A hand-made replacement icon wins outright: the TV's own icon is
+        # never fetched, so a broken TV icon URL cannot lose the app.
+        copy_and_resize_icon(custom, dest)
+        msg = f"  custom icon: {name}"
+    else:
+        large = str(p.get("largeIcon", "") or "")
+        small = str(p.get("icon", "") or "")
+        url = large if large.startswith(("http://", "https://")) else small
+        msg = None
+        try:
+            if not url.startswith(("http://", "https://")):
+                raise ValueError("missing HTTP icon URL")
+            data = urllib.request.urlopen(url, context=ctx, timeout=10).read()
+            with open(dest, "wb") as f:
+                f.write(data)
+        except Exception as e:
+            # Keep the app with an empty icon so the UI renders a clean monogram tile.
+            msg = f"  no icon for {p['id']} ({e}); using monogram fallback"
+            name = None
+            icon_rel = ""
+    entry = {
+        "id": p["id"],
+        "title": p["title"],
+        "icon": icon_rel,
+        "iconColor": p.get("iconColor") or p.get("bgColor") or "",
+    }
+    return entry, name, msg
 
 
 async def main(host, list_only):
@@ -84,67 +130,44 @@ async def main(host, list_only):
     icon_dir = os.path.join(APP_DIR, "icons")
     os.makedirs(icon_dir, exist_ok=True)
     ctx = lgtv.insecure_ctx()
+    visible_points = [p for p in points if not p.get("hidden")]
+
     apps = []
     synced_icons = set()
-    for p in points:
-        if p.get("hidden"):
-            continue
-        name = "".join(ch if ch.isalnum() or ch in "._-" else "_" for ch in p["id"]) + ".png"
-        dest = os.path.join(icon_dir, name)
-        custom = os.path.join(lgtv.HERE, "icons-custom", name)
-        synced_icons.add(name)
-        if os.path.exists(custom):
-            # A hand-made replacement icon wins outright: the TV's own icon is
-            # never fetched, so a broken TV icon URL cannot lose the app.
-            copy_and_resize_icon(custom, dest)
-            print(f"  custom icon: {name}")
-        else:
-            url = p.get("largeIcon") if str(p.get("largeIcon", "")).startswith("http") else p.get("icon")
-            try:
-                if not url:
-                    raise ValueError("missing icon URL")
-                data = urllib.request.urlopen(url, context=ctx, timeout=10).read()
-                with open(dest, "wb") as f:
-                    f.write(data)
-            except Exception as e:
-                # Keep the app with a placeholder tile instead of dropping it:
-                # a missing icon must never make an installed app disappear.
-                print(f"  no icon for {p['id']} ({e}); using placeholder")
-                with open(dest, "wb") as f:
-                    f.write(placeholder_png())
-        apps.append({
-            "id": p["id"],
-            "title": p["title"],
-            "icon": "icons/" + name,
-            "iconColor": p.get("iconColor") or p.get("bgColor") or "",
-        })
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(lambda p: _sync_one_app(p, icon_dir, ctx), visible_points))
+
+    for entry, icon_name, msg in results:
+        if msg:
+            print(msg)
+        if icon_name:
+            synced_icons.add(icon_name)
+        apps.append(entry)
 
     if not any(a["id"] == "com.palm.app.settings" for a in apps):
         name = "com.palm.app.settings.png"
         dest = os.path.join(icon_dir, name)
         custom = os.path.join(lgtv.HERE, "icons-custom", name)
-        synced_icons.add(name)
+        icon_rel = ""
         if os.path.exists(custom):
             copy_and_resize_icon(custom, dest)
-        else:
-            with open(dest, "wb") as f:
-                f.write(placeholder_png())
+            synced_icons.add(name)
+            icon_rel = "icons/" + name
         apps.append({"id": "com.palm.app.settings", "title": "Settings",
-                     "icon": "icons/" + name, "iconColor": "#74747a"})
+                     "icon": icon_rel, "iconColor": "#74747a"})
         print("  synthetic tile: Settings")
 
     if not any(a["id"] == "com.gathin.tvhome.inputs" for a in apps):
         name = "com.gathin.tvhome.inputs.png"
         dest = os.path.join(icon_dir, name)
         custom = os.path.join(lgtv.HERE, "icons-custom", name)
-        synced_icons.add(name)
+        icon_rel = ""
         if os.path.exists(custom):
             copy_and_resize_icon(custom, dest)
-        else:
-            with open(dest, "wb") as f:
-                f.write(placeholder_png())
+            synced_icons.add(name)
+            icon_rel = "icons/" + name
         apps.append({"id": "com.gathin.tvhome.inputs", "title": "Inputs",
-                     "icon": "icons/" + name, "iconColor": "#636366"})
+                     "icon": icon_rel, "iconColor": "#636366"})
         print("  synthetic tile: Inputs")
 
     for entry in os.listdir(icon_dir):

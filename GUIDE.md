@@ -79,9 +79,12 @@ Remove it with `bash home-watch-mac.sh uninstall`. Pressing Home twice within 3 
 
 - **Wallpaper:** press **Up** on the remote to reach the top-right **Wallpaper** button and press **OK** to cycle through the 5 bundled wallpapers (`wallpaper-1.jpeg` to `wallpaper-4.jpeg` and `wallpaper.jpg`). Your choice is saved on the TV. To add your own 16:9 images, drop them into `app/`, add their filenames to `wallpapers` in `app/config.js`, and re-run step 3.
 - **Weather city:** open `app/config.js` and edit the `weather` entry (`latitude`, `longitude`, `label`, `timezone`). Weather comes from Open-Meteo (free, no API key) and refreshes every 30 minutes. Default: Ho Chi Minh City.
-- **App order:** list ids in `dockApps` in `app/config.js` in exactly the order you want (sample: YouTube, Apple Music, Netflix, Apple TV, Inputs, Settings, Apps) and set `columns` to the same count; everything after that is alphabetical. On the TV you can also **hold OK** on a tile to drag it elsewhere — the order is saved on the TV. A tile's name only appears while that tile is focused.
+- **App order:** list ids in `dockApps` in `app/config.js` in exactly the order you want (up to `maxFavorites`, default `8`, so all favorites fit cleanly without scrolling); everything else appears in the **All Apps** overlay (press **Down** from the dock or open the **All Apps** tile). On the TV you can also **hold OK** on a dock tile to move it elsewhere, or **hold OK** inside **All Apps** to pin/unpin favorites — changes are saved on the TV and preserved across reinstalls (set `resetFavorites: true` in `app/config.js` if you ever want to reset back to `dockApps`). A dock tile's name only appears while that tile is focused.
 - **Hide an app:** add its id to `hiddenApps` in `app/config.js` (the sample already hides 8 Ball Pool). List ids with `venv/bin/python sync-apps.py <TV IP> --list`.
 - **Per-app icons:** drop a square PNG (1024×1024 recommended) into `icons-custom/`, named exactly like the app's icon file in `app/icons/` after your first install. From then on your icon wins on every install.
+- **Short app names (`titleOverrides`):** map any app id to a shorter label in `titleOverrides` in `app/config.js` so long TV app names don't truncate.
+- **Ambient Mode (`ambientTimeoutSec`):** after `ambientTimeoutSec` seconds of inactivity (default `180`, `0` disables), the dock and top pills fade out and the clock + weather shift gently every minute for OLED/QNED burn-in protection; press any key to wake.
+- **On-TV Quick Preferences (`Skin` pill):** press **Up** to open the **Skin** pill in the top-right bar to toggle 12h/24h clock, °C/°F, English/Vietnamese, Ambient Mode timeout, always-show dock labels, wallpaper auto-rotation (`Off` / `On launch` / `Daily`), hidden apps, or reset dock order — all saved on the TV without reinstalling.
 
 ## 6. Updating / reinstalling
 
@@ -92,7 +95,7 @@ Download the new version over the old folder (keep two things: `.lgtv-key.json` 
 - The base is the webos-vibehack launcher (see credits, section 9); this repo bundles the base and the skin together, so one install is all it takes.
 - The TV serves icons at a maximum of 130×130 over its API, so stock icons get upscaled ~3× on a 4K panel and turn to mush. The patched `sync-apps.py` overwrites them with the files in `icons-custom/` after every sync.
 - LG's real Settings app (`com.palm.app.settings`) is not in the app list the TV returns, so `sync-apps.py` injects a synthetic Settings tile (and an Inputs tile). Settings opens the TV's own Settings; Inputs opens the HDMI/Live TV list.
-- Navigation is built for a single row: Left/Right move, the row scrolls to follow; Up reaches the Inputs / Wi-Fi / Settings buttons in the top-right corner, Down returns to the row.
+- Navigation is built for a single dock row plus an All Apps grid: Left/Right move across the dock, Up reaches the Wallpaper / Inputs / Network / Skin / Settings pills in the top-right corner, and Down opens the All Apps overlay (or returns from the top bar to the dock).
 
 ## 8. Troubleshooting
 

@@ -11,5 +11,7 @@
   "iconColor": "#000000",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true,
+  "handlesRelaunch": true,
+  "noSplashOnLaunch": true,
   "requiredACG": ["application.launcher", "network.query"]
 }
