@@ -48,10 +48,9 @@ window.CONFIG = {
     'wallpaper-3.jpeg',
   ],
 
-  // Clock, date language, and temperature unit.
+  // Clock and date language.
   clock24h: false,        // set true for 24-hour clock (e.g. 14:30)
   locale: 'en-US',        // e.g. 'en-US' or 'vi-VN'
-  temperatureUnit: 'C',   // 'C' or 'F'
 
   // Seconds of inactivity before entering burn-in-safe Ambient Mode (0 disables).
   ambientTimeoutSec: 180,

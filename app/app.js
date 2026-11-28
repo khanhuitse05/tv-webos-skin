@@ -38,15 +38,11 @@
   var ICON_LIVETV = 'M21,6h-7.59l3.29,-3.29L16,2l-4,4l-4,-4l-0.71,0.71L10.59,6H3c-1.1,0 -2,0.89 -2,2v12c0,1.1 0.9,2 2,2h18c1.1,0 2,-0.89 2,-2V8C23,6.89 22.1,6 21,6zM21,20H3V8h18V20zM9,10v8l7,-4L9,10z';
   var ICON_ALL_APPS = 'M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z';
   var ICON_STAR = 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z';
-  var ICON_WIFI = 'M12 18c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm-4.9-2.3 1.4 1.4C9.5 16.4 10.7 16 12 16s2.5.4 3.5 1.1l1.4-1.4C15.5 14.6 13.8 14 12 14s-3.5.6-4.9 1.7zm-2.8-2.8 1.4 1.4C7.4 12.9 9.6 12 12 12s4.6.9 6.3 2.3l1.4-1.4C17.6 11.1 14.9 10 12 10s-5.6 1.1-7.7 2.9zm-2.8-2.8 1.4 1.4C5.4 9.3 8.5 8 12 8s6.6 1.3 9.1 3.5l1.4-1.4C19.6 7.5 15.9 6 12 6s-7.6 1.5-10.5 4.1z';
-  var ICON_ETHERNET = 'M7.77 6.76 6.23 5.48.82 12l5.41 6.52 1.54-1.28L3.42 12l4.35-5.24zM7 13h2v-2H7v2zm10-2h-2v2h2v-2zm-6 2h2v-2h-2v2zm6.77-7.52-1.54 1.28L20.58 12l-4.35 5.24 1.54 1.28L23.18 12l-5.41-6.52z';
-  var ICON_OFFLINE = 'M23.64 7c-.45-.34-4.93-4-11.64-4-1.5 0-2.89.19-4.15.48L18.18 13.8 23.64 7zm-6.6 8.22L3.27 1.44 2 2.72l2.05 2.06C1.91 5.76.59 6.82.36 7L12 21.5l3.07-3.83 3.31 3.31 1.27-1.27-2.61-2.49z';
 
   var $ = function (id) { return document.getElementById(id); };
   var stage = $('stage'), tilesEl = $('tiles'), leftBlock = $('leftBlock');
   var bgLayers = [$('bgA'), $('bgB')], bgFront = 0, bgToken = 0;
-  var pills = [$('btnWallpaper'), $('btnInputs'), $('btnNetwork'), $('btnPrefs'), $('btnSettings')].filter(Boolean);
-  var btnNetwork = $('btnNetwork'), networkIcon = $('networkIcon'), networkLabel = $('networkLabel');
+  var pills = [$('btnWallpaper'), $('btnInputs'), $('btnPrefs'), $('btnSettings')].filter(Boolean);
   var panel = $('inputsPanel');
   var edgeLeft = $('edgeLeft'), edgeRight = $('edgeRight');
   var dockScrollGroup = $('dockScrollGroup');
@@ -68,7 +64,7 @@
   var gridItems = [];           // {app, el, card, pin}
   var allAppsBuilt = false, allAppsDirty = false;
   var gridFocus = 0, gridScrollY = 0;
-  var gridViewH = 720, gridMaxScroll = 0, gridItemTops = [], gridItemHeights = [];
+  var gridViewH = 720, gridMaxScroll = 0, gridBottomPad = 88, gridItemTops = [], gridItemHeights = [];
   var prefsView = 'main', prefsFocus = 0, prefsMainFocus = 0, prefsRows = [];
   var prefsScrollY = 0, prefsMaxScroll = 0, prefsItemTops = [], prefsItemHeights = [], prefsViewH = 680;
   var prefsReturnZone = 'top', prefsReturnPill = 0;
@@ -82,7 +78,6 @@
   var animateTimers = [];
   var pointerActive = false, pointerOriginX = null, pointerOriginY = null;
   var ambient = false, ambientTimer = null, ambientShiftTimer = null, ambientShiftIdx = 0;
-  var networkMode = 'wifi', networkDetail = '';
   var weatherLoaded = false, lastWeatherAt = 0, weatherInFlight = false;
   var clockTimer = null;
   var uiScale = 1;
@@ -93,10 +88,6 @@
       wallpaperCount: 'Wallpaper {n}/{total}',
       wallpaperToast: 'Wallpaper {n} of {total}',
       inputs: 'Inputs',
-      wifi: 'Wi-Fi',
-      wired: 'Ethernet',
-      offline: 'Offline',
-      network: 'Network',
       skin: 'Skin',
       settings: 'Settings',
       liveTv: 'Live TV',
@@ -121,7 +112,6 @@
       prefsTitle: 'Quick Preferences',
       manageAppsTitle: 'Hidden Apps',
       prefClock: 'Clock Format',
-      prefTemp: 'Temperature Unit',
       prefLang: 'Language',
       prefAmbient: 'Ambient Idle Mode',
       prefLabels: 'Dock App Labels',
@@ -148,10 +138,6 @@
       wallpaperCount: 'Hình nền {n}/{total}',
       wallpaperToast: 'Hình nền {n}/{total}',
       inputs: 'Ngõ vào',
-      wifi: 'Wi-Fi',
-      wired: 'Mạng dây',
-      offline: 'Ngoại tuyến',
-      network: 'Mạng',
       skin: 'Giao diện',
       settings: 'Cài đặt',
       liveTv: 'Truyền hình',
@@ -176,7 +162,6 @@
       prefsTitle: 'Tùy chỉnh nhanh',
       manageAppsTitle: 'Ẩn / Hiện ứng dụng',
       prefClock: 'Định dạng giờ',
-      prefTemp: 'Đơn vị nhiệt độ',
       prefLang: 'Ngôn ngữ',
       prefAmbient: 'Chế độ chờ (Ambient)',
       prefLabels: 'Tên ứng dụng ở thanh chính',
@@ -215,7 +200,6 @@
     if ($('inputsLabel')) $('inputsLabel').textContent = t('inputs');
     if ($('prefsLabel')) $('prefsLabel').textContent = t('skin');
     if ($('settingsLabel')) $('settingsLabel').textContent = t('settings');
-    updateNetworkUI(networkMode, networkDetail);
     if (dockAllAppsLabel) dockAllAppsLabel.textContent = t('allApps');
     if (allAppsTitle) allAppsTitle.textContent = t('allApps');
     if (allAppsClose) allAppsClose.title = t('close');
@@ -266,11 +250,6 @@
 
   function prefLocale() {
     return prefs.locale || CONFIG.locale || 'en-US';
-  }
-
-  function prefTempUnit() {
-    var u = prefs.temperatureUnit || CONFIG.temperatureUnit || 'C';
-    return String(u).toUpperCase() === 'F' ? 'F' : 'C';
   }
 
   function prefAmbientMs() {
@@ -774,6 +753,9 @@
     var cs = window.getComputedStyle ? window.getComputedStyle(allAppsViewport) : null;
     var padTop = cs ? (parseFloat(cs.paddingTop) || 0) : 32;
     var padBottom = cs ? (parseFloat(cs.paddingBottom) || 0) : 40;
+    var gcs = window.getComputedStyle ? window.getComputedStyle(allAppsGrid) : null;
+    var gridPadBottom = gcs ? (parseFloat(gcs.paddingBottom) || 0) : 48;
+    gridBottomPad = padBottom + gridPadBottom;
     var totalH = (allAppsGrid.scrollHeight || 0) + padTop + padBottom;
     gridMaxScroll = Math.max(0, totalH - gridViewH);
     gridItemTops = [];
@@ -857,8 +839,12 @@
     if (allAppsGrid) {
       var top = gridItemTops[i] != null ? gridItemTops[i] : 0;
       var h = gridItemHeights[i] != null ? gridItemHeights[i] : 200;
+      var isLastRow = Math.floor(i / GRID_COLS) === Math.floor((gridItems.length - 1) / GRID_COLS);
+      var bottomClearance = isLastRow ? gridBottomPad : 44;
       if (top - gridScrollY < 32) gridScrollY = Math.max(0, top - 32);
-      else if (top + h - gridScrollY > gridViewH - 36) gridScrollY = Math.min(gridMaxScroll, top + h - gridViewH + 36);
+      else if (top + h - gridScrollY > gridViewH - bottomClearance) {
+        gridScrollY = Math.min(gridMaxScroll, top + h - gridViewH + bottomClearance);
+      }
       gridScrollY = Math.max(0, Math.min(gridScrollY, gridMaxScroll));
       allAppsGrid.style.transform = 'translate3d(0,' + (-gridScrollY) + 'px,0)';
     }
@@ -934,45 +920,14 @@
     clockTimer = setTimeout(scheduleClock, msToNextMin);
   }
 
-  function updateNetworkUI(mode, detail) {
-    networkMode = mode || 'wifi';
-    networkDetail = detail || '';
-    if (!btnNetwork || !networkIcon || !networkLabel) return;
-    var icon = ICON_WIFI;
-    var label = t('wifi');
-    if (networkMode === 'wired') {
-      icon = ICON_ETHERNET;
-      label = t('wired');
-    } else if (networkMode === 'offline') {
-      icon = ICON_OFFLINE;
-      label = t('offline');
-    }
-    networkIcon.innerHTML = '<path d="' + icon + '"/>';
-    networkLabel.textContent = label;
-    btnNetwork.classList[networkMode === 'offline' ? 'add' : 'remove']('offline');
-    btnNetwork.title = networkDetail ? (label + ' (' + networkDetail + ')') : label;
-  }
-
-  /** Retries weather fetch and updates the Network pill automatically when connectivity changes. */
+  /** Retries weather fetch automatically when connectivity changes. */
   function watchNetwork() {
     luna('luna://com.palm.connectionmanager/getStatus', { subscribe: true }, function (res) {
-      if (res.returnValue === false && !res.wifi && !res.wired) {
-        updateNetworkUI(navigator.onLine === false ? 'offline' : 'wifi', '');
-        return;
-      }
+      if (res.returnValue === false && !res.wifi && !res.wired) return;
       var wiredOn = Boolean(res.wired && res.wired.state === 'connected');
       var wifiOn = Boolean(res.wifi && res.wifi.state === 'connected');
       var hasNet = res.isInternetConnectionAvailable !== false &&
         (wiredOn || wifiOn || res.isInternetConnectionAvailable === true);
-      if (wiredOn && hasNet) {
-        updateNetworkUI('wired', '');
-      } else if (wifiOn && hasNet) {
-        updateNetworkUI('wifi', res.wifi.ssid || '');
-      } else if ((!wiredOn && !wifiOn) || res.isInternetConnectionAvailable === false) {
-        updateNetworkUI('offline', '');
-      } else {
-        updateNetworkUI('wifi', '');
-      }
       if (hasNet && (!weatherLoaded || (Date.now() - lastWeatherAt >= WEATHER_REFRESH_MS))) {
         fetchWeather();
       }
@@ -1037,15 +992,13 @@
     var lon = w.longitude != null ? w.longitude : 106.6297;
     var place = w.label || 'Ho Chi Minh City';
     var tz = encodeURIComponent(w.timezone || 'Asia/Ho_Chi_Minh');
-    var unit = prefTempUnit();
-    var unitQuery = unit === 'F' ? '&temperature_unit=fahrenheit' : '';
     var textMap = isVietnameseLocale() ? WMO_TEXT_VI : WMO_TEXT;
     weatherInFlight = true;
     try {
       var xhr = new XMLHttpRequest();
       xhr.open('GET', 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
         '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min' +
-        '&timezone=' + tz + unitQuery, true);
+        '&timezone=' + tz, true);
       xhr.timeout = 10000;
       xhr.onreadystatechange = function () {
         if (xhr.readyState !== 4) return;
@@ -1059,7 +1012,7 @@
             $('weatherIcon').innerHTML = weatherIconPaths(code, d.current.is_day);
           }
           $('weatherText').textContent = place + ' \u00B7 ' + Math.round(d.current.temperature_2m) +
-            '\u00B0' + unit + (label ? ' ' + label : '') +
+            '\u00B0C' + (label ? ' ' + label : '') +
             ' \u00B7 ' + t('weatherHigh') + ' ' + Math.round(d.daily.temperature_2m_max[0]) +
             '\u00B0 ' + t('weatherLow') + ' ' + Math.round(d.daily.temperature_2m_min[0]) + '\u00B0';
           $('weather').classList.remove('empty');
@@ -1182,7 +1135,6 @@
       applyWallpaper(wallpaperIdx + 1, true, false);
       markWallpaperDate();
     } else if (p.id === 'btnInputs') showInputs(p);
-    else if (p.id === 'btnNetwork') launch('com.palm.app.settings', t('network'), { target: 'network' });
     else if (p.id === 'btnPrefs') openPrefs(p);
     else launch('com.palm.app.settings', t('settings'));
   }
@@ -1387,15 +1339,6 @@
           prefs.clock24h = !prefClock24h();
           savePrefs();
           updateClock();
-        }
-      },
-      {
-        label: t('prefTemp'),
-        value: '\u00B0' + prefTempUnit(),
-        act: function () {
-          prefs.temperatureUnit = prefTempUnit() === 'C' ? 'F' : 'C';
-          savePrefs();
-          fetchWeather();
         }
       },
       {
@@ -2034,11 +1977,7 @@
   window.addEventListener('resize', updateViewportScale);
   window.addEventListener('blur', cancelOkHold);
   window.addEventListener('online', function () {
-    if (networkMode === 'offline') updateNetworkUI('wifi', '');
     if (!weatherLoaded) fetchWeather();
-  });
-  window.addEventListener('offline', function () {
-    updateNetworkUI('offline', '');
   });
 
   // ---- lifecycle -----------------------------------------------------------------------------
@@ -2086,7 +2025,6 @@
 
   applyVisualPrefs();
   applyLocaleStrings();
-  updateNetworkUI(navigator.onLine === false ? 'offline' : 'wifi', '');
   updateViewportScale();
   loadWallpaper();
   build();
