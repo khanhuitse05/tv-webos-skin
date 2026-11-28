@@ -47,6 +47,12 @@ fi
 
 rm -rf build && mkdir build
 ares package app -o build
-ares install -d "$DEVICE" build/${APP_ID}_*.ipk
+shopt -s nullglob
+IPKS=(build/"${APP_ID}"_*.ipk)
+if [ ${#IPKS[@]} -eq 0 ]; then
+  echo "Failed to find packaged .ipk in build/" >&2
+  exit 1
+fi
+ares install -d "$DEVICE" "${IPKS[0]}"
 ares launch -d "$DEVICE" "$APP_ID"
 echo "Installed. Hold a number key on the remote while it is open to make it a one-press shortcut."

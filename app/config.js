@@ -1,8 +1,9 @@
 // Launcher configuration. Edit this file, then run webos-launcher/install.sh.
 // App ids: run `python3 sync-apps.py --list` (or look in app/apps.js after a sync).
 window.CONFIG = {
-  // The front of the row, in this exact order. Missing apps are skipped.
-  // Everything after these is alphabetical. Raise `columns` to match the count.
+  // Pinned favorite apps shown in the bottom dock (in order, max 8 so all fit without scrolling).
+  // All other non-hidden apps are accessible in the All Apps overlay (press Down or select "All Apps").
+  maxFavorites: 8,
   dockApps: [
     'youtube.leanback.v4',
     'netflix',
@@ -11,13 +12,10 @@ window.CONFIG = {
     'com.vtvgotv.app',
     'com.apple.appletv',
     'amazon',
-    'tv.twitch.tv.starshot.lg',
-    'com.gathin.tvhome.inputs',
-    'com.palm.app.settings',
-    'com.webos.app.discovery'
+    'tv.twitch.tv.starshot.lg'
   ],
 
-  // Extra tiles placed right after the dockApps, ahead of the alphabetical rest.
+  // Extra apps placed right after favorites at the top of the All Apps overlay.
   pinFirst: [
     'youtube.leanback.kids.v4',
     'com.webos.app.browser',
@@ -46,9 +44,15 @@ window.CONFIG = {
     'wallpaper-1.jpeg',
     'wallpaper-2.jpeg',
     'wallpaper-3.jpeg',
-    'wallpaper-4.jpeg'
+    'wallpaper-4.jpeg',
+    'wallpaper.jpg'
   ],
 
-  // How many dockApps the row takes before the alphabetical rest (see above).
-  columns: 11
+  // Clock, date language, and temperature unit.
+  clock24h: false,        // set true for 24-hour clock (e.g. 14:30)
+  locale: 'en-US',        // e.g. 'en-US' or 'vi-VN'
+  temperatureUnit: 'C',   // 'C' or 'F'
+
+  // Fallback favorite count if dockApps is empty.
+  columns: 8
 };

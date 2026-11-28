@@ -63,11 +63,13 @@ async def main(host):
         try:
             await watch(host)
             delay = 5
-        except (OSError, asyncio.TimeoutError, lgtv.websockets.WebSocketException) as e:
-            # TV off, in standby or off the network: keep trying, but back off.
+            wait = 2
+        except (OSError, asyncio.TimeoutError, lgtv.PairingError, lgtv.websockets.WebSocketException) as e:
+            # TV off, in standby, pairing timed out, or off the network: keep trying, but back off.
             log("not connected:", type(e).__name__, e)
+            wait = delay
             delay = min(delay * 2, 20)
-        await asyncio.sleep(delay)
+        await asyncio.sleep(wait)
 
 
 if __name__ == "__main__":

@@ -3,10 +3,10 @@
 The first connection shows a prompt on the TV: accept it. The key is kept in .lgtv-key.json.
 """
 import asyncio
+import itertools
 import json
 import os
 import ssl
-import sys
 
 import websockets
 
@@ -24,6 +24,16 @@ PERMISSIONS = [
     "READ_COUNTRY_INFO", "CONTROL_INPUT_TEXT", "CONTROL_MOUSE_AND_KEYBOARD", "READ_INSTALLED_APPS",
     "READ_SETTINGS", "READ_STORAGE_DEVICE_LIST",
 ]
+
+_req_counter = itertools.count(1)
+
+
+class PairingError(RuntimeError):
+    pass
+
+
+class PairingTimeoutError(TimeoutError):
+    pass
 
 
 def insecure_ctx():
@@ -59,15 +69,17 @@ async def session(host, **connect_args):
     while True:
         try:
             msg = json.loads(await asyncio.wait_for(ws.recv(), 60))
-        except asyncio.TimeoutError:
+        except asyncio.TimeoutError as e:
             await ws.close()
-            sys.exit("Pairing timed out after 60s. Accept the prompt on the TV "
-                     "(it appears once), check the TV is on and reachable, then try again.")
+            raise PairingTimeoutError(
+                "Pairing timed out after 60s. Accept the prompt on the TV "
+                "(it appears once), check the TV is on and reachable, then try again."
+            ) from e
         if msg["type"] == "registered":
             break
         if msg["type"] == "error":
             await ws.close()
-            sys.exit(f"Pairing failed: {msg.get('error')}")
+            raise PairingError(f"Pairing failed: {msg.get('error')}")
     key = msg["payload"]["client-key"]
     if keys.get(host) != key:
         keys[host] = key
@@ -76,9 +88,8 @@ async def session(host, **connect_args):
     return ws
 
 
-async def call(ws, uri, payload=None, n=[0]):
-    n[0] += 1
-    rid = f"c{n[0]}"
+async def call(ws, uri, payload=None):
+    rid = f"c{next(_req_counter)}"
     await ws.send(json.dumps({"type": "request", "id": rid, "uri": uri, "payload": payload or {}}))
     while True:
         msg = json.loads(await asyncio.wait_for(ws.recv(), 20))
